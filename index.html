@@ -509,7 +509,12 @@
     // ==========================================
     // 1. STATE & CONFIGURATION
     // ==========================================
-    const apiKey = ""; // Leave empty; runtime automatically injects API key
+    let apiKey = localStorage.getItem("gemini_api_key") || "";
+if (!apiKey) {
+  apiKey = prompt("กรุณาวาง Gemini API Key (AIzaSy...) เพื่อใช้งาน:") || "";
+  if (apiKey) localStorage.setItem("gemini_api_key", apiKey.trim());
+}
+
     const IMAGE_MODEL = "gemini-3.1-flash-image";
     const TEXT_MODEL = "gemini-3-flash-preview";
 
