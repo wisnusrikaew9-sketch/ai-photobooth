@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI Photo Booth Studio - ตู้ถ่ายภาพอัจฉริยะ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Prompt (Thai) & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            booth: {
+              bg: '#09090f',
+              panel: '#12131d',
+              card: '#1a1c2b',
+              accent: '#ff2a85',
+              cyan: '#00f0ff',
+              purple: '#8b5cf6'
+            }
+          },
+          animation: {
+            'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'shimmer': 'shimmer 2s linear infinite',
+          },
+          keyframes: {
+            shimmer: {
+              '0%': { backgroundPosition: '-200% 0' },
+              '100%': { backgroundPosition: '200% 0' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #09090f;
+      color: #f8fafc;
+      font-family: 'Prompt', 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #12131d;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e324d;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #ff2a85;
+    }
+
+    /* Neon Glow Effects */
+    .neon-border {
+      box-shadow: 0 0 15px rgba(255, 42, 133, 0.25), inset 0 0 15px rgba(0, 240, 255, 0.1);
+    }
+    .shutter-btn {
+      box-shadow: 0 0 25px rgba(255, 42, 133, 0.55);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .shutter-btn:active {
+      transform: scale(0.92);
+    }
+
+    /* Camera Flash Overlay */
+    @keyframes cameraFlash {
+      0% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    .flash-active {
+      animation: cameraFlash 0.55s ease-out forwards;
+    }
+
+    /* Photo Print Slide Down Animation */
+    @keyframes printSlide {
+      0% { transform: translateY(-20px); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    .print-animate {
+      animation: printSlide 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Mirror video utility */
+    .mirror-x {
+      transform: scaleX(-1);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-booth-accent selection:text-white">
+
+  <!-- Fullscreen Camera Flash Overlay -->
+  <div id="flashOverlay" class="fixed inset-0 bg-white pointer-events-none opacity-0 z-50"></div>
+
+  <!-- Toast Notification Container (Replaces alert) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"></div>
+
+  <!-- Top Mall Booth Header -->
+  <header class="bg-booth-panel/90 backdrop-blur-md border-b border-white/10 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-booth-accent via-booth-purple to-booth-cyan flex items-center justify-center shadow-lg shadow-booth-accent/30">
+          <svg class="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight bg-gradient-to-r from-white via-pink-200 to-cyan-200 bg-clip-text text-transparent">
+              AI SNAP BOOTH
+            </h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-booth-accent/20 text-booth-accent border border-booth-accent/30">
+              GEMINI FAST IMAGE
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">ตู้ถ่ายภาพอัตโนมัติ AI • ถ่ายปุ๊บ แปลงโฉมปั๊บ</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher & Strip Drawer Toggle -->
+      <div class="flex items-center gap-2">
+        <!-- Input Source Toggle: Camera vs Text-Only -->
+        <div class="bg-booth-card p-1 rounded-xl border border-white/10 flex items-center text-xs">
+          <button id="modeCameraBtn" onclick="setInputMode('camera')" class="px-2.5 py-1.5 rounded-lg font-medium bg-booth-accent text-white shadow transition">
+            📸 กล้อง / ภาพอ้างอิง
+          </button>
+          <button id="modeTextBtn" onclick="setInputMode('text')" class="px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white transition">
+            ✨ ข้อความล้วน
+          </button>
+        </div>
+
+        <!-- Photo Strip Tray Button -->
+        <button onclick="toggleStripModal()" class="relative p-2.5 rounded-xl bg-booth-card hover:bg-white/10 border border-white/10 text-slate-200 transition flex items-center gap-1.5" title="ดูแถบสติกเกอร์ Photo Strip">
+          <svg class="w-5 h-5 text-booth-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span class="hidden md:inline text-xs font-medium">แถบสติกเกอร์</span>
+          <span id="stripCountBadge" class="px-1.5 py-0.2 bg-booth-accent text-white text-[10px] font-bold rounded-full">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+
+    <!-- LEFT COLUMN (7 cols): Live Photo Booth Viewport & Result Display -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- Booth Screen Frame -->
+      <div class="relative bg-booth-panel rounded-3xl border border-white/15 p-3 sm:p-4 neon-border flex flex-col gap-3">
+
+        <!-- Camera Top Control Bar -->
+        <div id="cameraControlsBar" class="flex flex-wrap items-center justify-between gap-2 bg-booth-card/80 px-3 py-2 rounded-2xl border border-white/5">
+          <div class="flex items-center gap-2 flex-1 min-w-[180px]">
+            <span id="cameraStatusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <select id="cameraSelect" onchange="switchCameraById(this.value)" class="bg-transparent text-xs sm:text-sm text-slate-200 font-medium focus:outline-none truncate max-w-[180px] sm:max-w-[240px] cursor-pointer">
+              <option value="" class="bg-booth-panel">กำลังค้นหากล้อง...</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <!-- Flip Front/Back Camera Button (Essential for Mobile) -->
+            <button onclick="toggleFacingMode()" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-white flex items-center gap-1 transition" title="สลับกล้องหน้า / กล้องหลัง">
+              <svg class="w-4 h-4 text-booth-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>สลับหน้า/หลัง</span>
+            </button>
+
+            <!-- Mirror Toggle -->
+            <button id="mirrorBtn" onclick="toggleMirror()" class="p-1.5 rounded-xl bg-booth-accent/20 border border-booth-accent/40 text-booth-accent hover:bg-booth-accent/30 transition" title="กลับด้านกระจก (Mirror)">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+              </svg>
+            </button>
+
+            <!-- Upload Reference Image -->
+            <label class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium text-slate-200 flex items-center gap-1 cursor-pointer transition" title="อัปโหลดภาพอ้างอิงจากเครื่อง">
+              <svg class="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span class="hidden sm:inline">อัปโหลดรูป</span>
+              <input type="file" id="uploadRefInput" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Main Viewfinder / Output Stage -->
+        <div class="relative w-full aspect-[4/3] sm:aspect-[16/11] bg-black rounded-2xl overflow-hidden border border-white/10 flex items-center justify-center">
+
+          <!-- 1. Live Video Stream -->
+          <video id="videoPreview" autoplay playsinline muted class="w-full h-full object-cover mirror-x"></video>
+
+          <!-- 2. Uploaded Reference Image Preview (if user uploads instead of live cam) -->
+          <div id="uploadedRefContainer" class="hidden absolute inset-0 bg-black flex items-center justify-center">
+            <img id="uploadedRefImg" src="" alt="ภาพอ้างอิง" class="max-w-full max-h-full object-contain" />
+            <button onclick="clearUploadedRef()" class="absolute top-3 right-3 px-3 py-1.5 rounded-full bg-black/70 hover:bg-red-600 text-white text-xs font-medium backdrop-blur-md border border-white/20 transition">
+              ✕ กลับไปใช้กล้องสด
+            </button>
+          </div>
+
+          <!-- 3. Text-Only Mode Banner (when camera mode is turned off) -->
+          <div id="textOnlyStage" class="hidden absolute inset-0 bg-gradient-to-br from-booth-panel via-[#19152e] to-booth-bg flex flex-col items-center justify-center p-6 text-center">
+            <div class="w-16 h-16 rounded-2xl bg-booth-purple/20 border border-booth-purple/40 flex items-center justify-center mb-3">
+              <svg class="w-8 h-8 text-booth-cyan" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+              </svg>
+            </div>
+            <h3 class="text-lg font-semibold text-white">โหมดสร้างภาพจากข้อความล้วน</h3>
+            <p class="text-xs sm:text-sm text-slate-400 max-w-md mt-1">เลือกสไตล์ที่ชอบด้านขวาหรือพิมพ์คำสั่ง แล้วกดปุ่มสร้างภาพด้านล่างเพื่อเสกภาพใหม่ทันที</p>
+          </div>
+
+          <!-- 4. Camera Permission Fallback Overlay -->
+          <div id="cameraFallback" class="hidden absolute inset-0 bg-booth-panel/95 flex flex-col items-center justify-center p-6 text-center z-10">
+            <div class="w-14 h-14 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center mb-3">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </div>
+            <h3 class="text-base font-semibold text-white">ไม่สามารถเปิดกล้องสดอัตโนมัติได้</h3>
+            <p id="cameraErrorMsg" class="text-xs text-slate-300 max-w-sm mt-1 mb-4 leading-relaxed">กรุณากดอนุญาตการใช้กล้อง หรือเลือกใช้ปุ่มถ่ายภาพจากกล้องมือถือด้านล่าง</p>
+            <div class="flex flex-wrap justify-center gap-2 max-w-md">
+              <button onclick="initCamera()" class="px-4 py-2 rounded-xl bg-booth-accent hover:bg-pink-600 text-white text-xs font-semibold transition shadow-lg shadow-booth-accent/30">
+                🔄 ลองเปิดกล้องสดอีกครั้ง
+              </button>
+              <label class="px-3.5 py-2 rounded-xl bg-booth-cyan/20 hover:bg-booth-cyan/30 border border-booth-cyan/40 text-booth-cyan text-xs font-semibold cursor-pointer transition">
+                🤳 กล้องหน้ามือถือ
+                <input type="file" accept="image/*" capture="user" class="hidden" onchange="handleImageUpload(event)" />
+              </label>
+              <label class="px-3.5 py-2 rounded-xl bg-booth-purple/20 hover:bg-booth-purple/30 border border-booth-purple/40 text-purple-200 text-xs font-semibold cursor-pointer transition">
+                📷 กล้องหลังมือถือ
+                <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)" />
+              </label>
+              <label class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold cursor-pointer transition">
+                🖼️ เลือกรูปจากเครื่อง
+                <input type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Viewfinder Grid & Booth Guides -->
+          <div id="viewfinderGuides" class="pointer-events-none absolute inset-0 border-[12px] border-black/20">
+            <div class="w-full h-full border border-white/20 rounded-xl relative">
+              <!-- Corner brackets -->
+              <div class="absolute top-3 left-3 w-5 h-5 border-t-2 border-l-2 border-booth-cyan/80"></div>
+              <div class="absolute top-3 right-3 w-5 h-5 border-t-2 border-r-2 border-booth-cyan/80"></div>
+              <div class="absolute bottom-3 left-3 w-5 h-5 border-b-2 border-l-2 border-booth-cyan/80"></div>
+              <div class="absolute bottom-3 right-3 w-5 h-5 border-b-2 border-r-2 border-booth-cyan/80"></div>
+              <!-- Active Style Badge on Viewfinder -->
+              <div class="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-booth-accent"></span>
+                <span id="hudStyleLabel" class="text-[11px] font-medium text-white">สไตล์: 90s Retro Anime</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Big Countdown Number Overlay -->
+          <div id="countdownOverlay" class="hidden absolute inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center z-20">
+            <span id="countdownNumber" class="text-8xl sm:text-9xl font-bold text-white drop-shadow-[0_0_30px_rgba(255,42,133,0.9)]">3</span>
+          </div>
+
+          <!-- AI Processing Loading Overlay -->
+          <div id="generatingOverlay" class="hidden absolute inset-0 bg-booth-bg/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center z-30">
+            <div class="relative w-20 h-20 mb-4">
+              <div class="absolute inset-0 rounded-full border-4 border-booth-accent/20"></div>
+              <div class="absolute inset-0 rounded-full border-4 border-t-booth-accent border-r-booth-cyan animate-spin"></div>
+              <div class="absolute inset-3 rounded-full bg-gradient-to-tr from-booth-accent to-booth-cyan/40 animate-pulse flex items-center justify-center">
+                <span class="text-xl">✨</span>
+              </div>
+            </div>
+            <h3 class="text-base sm:text-lg font-bold text-white">กำลังล้างฟิล์ม AI...</h3>
+            <p id="loadingStepText" class="text-xs text-booth-cyan mt-1">Gemini Fast Image กำลังแปลงโฉมภาพของคุณ</p>
+          </div>
+
+          <!-- 5. Generated AI Result Overlay View -->
+          <div id="resultOverlay" class="hidden absolute inset-0 bg-booth-bg z-20 flex flex-col">
+            <div class="relative flex-1 flex items-center justify-center p-2 sm:p-4 overflow-hidden bg-[radial-gradient(circle_at_center,#1e1b38_0%,#09090f_100%)]">
+              <img id="generatedResultImg" src="" alt="ภาพที่สร้างโดย AI" class="max-w-full max-h-full rounded-xl shadow-2xl border border-white/20 object-contain print-animate" />
+              <!-- Original Thumbnail PIP (Picture-in-Picture) -->
+              <div id="pipOriginalContainer" class="hidden absolute bottom-3 left-3 w-16 sm:w-20 aspect-[4/3] rounded-lg overflow-hidden border-2 border-white/40 shadow-lg bg-black">
+                <img id="pipOriginalImg" src="" alt="ต้นฉบับ" class="w-full h-full object-cover" />
+                <span class="absolute bottom-0 inset-x-0 bg-black/70 text-[9px] text-center text-white py-0.5">ต้นฉบับ</span>
+              </div>
+            </div>
+
+            <!-- Result Action Bar -->
+            <div class="bg-booth-panel/95 border-t border-white/10 p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2">
+              <button onclick="retakePhoto()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white flex items-center gap-1.5 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+                </svg>
+                <span>ถ่ายใหม่</span>
+              </button>
+
+              <div class="flex items-center gap-2">
+                <button onclick="addCurrentToStrip()" class="px-3 py-2 rounded-xl bg-booth-purple/20 hover:bg-booth-purple/30 border border-booth-purple/50 text-purple-200 text-xs font-semibold flex items-center gap-1.5 transition">
+                  <span>🎞️ เพิ่มลงแถบสติกเกอร์</span>
+                </button>
+                <button onclick="downloadSingleImage()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-booth-accent to-pink-600 hover:opacity-95 text-white text-xs font-semibold flex items-center gap-1.5 shadow-lg shadow-booth-accent/30 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>บันทึกรูป</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Multi-Turn Quick Remix Bar (Appears after an image is generated) -->
+        <div id="remixBar" class="hidden bg-booth-card/90 border border-booth-cyan/30 rounded-2xl p-2.5 flex items-center gap-2">
+          <span class="text-xs font-semibold text-booth-cyan whitespace-nowrap pl-1">🪄 แก้ภาพนี้ต่อ:</span>
+          <input id="remixInput" type="text" placeholder="เช่น เพิ่มแว่นกันแดด, เปลี่ยนฉากหลังเป็นโตเกียว..." class="flex-1 bg-black/40 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-booth-cyan" onkeydown="if(event.key==='Enter') remixCurrentImage()" />
+          <button onclick="remixCurrentImage()" class="px-3 py-1.5 rounded-xl bg-booth-cyan text-slate-950 font-bold text-xs hover:bg-cyan-300 transition whitespace-nowrap">
+            ปรับแต่ง
+          </button>
+        </div>
+
+        <!-- Bottom Shutter Deck (Mall Photo Booth Controls) -->
+        <div class="flex items-center justify-between gap-3 pt-1 px-1">
+          <!-- Timer Selector -->
+          <div class="flex items-center gap-1.5 bg-booth-card px-2.5 py-1.5 rounded-2xl border border-white/10">
+            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <select id="timerSelect" class="bg-transparent text-xs font-medium text-slate-200 focus:outline-none cursor-pointer">
+              <option value="0" class="bg-booth-panel">ถ่ายทันที (0s)</option>
+              <option value="3" selected class="bg-booth-panel">นับถอยหลัง 3 วิ</option>
+              <option value="5" class="bg-booth-panel">นับถอยหลัง 5 วิ</option>
+            </select>
+          </div>
+
+          <!-- BIG SHUTTER / GENERATE BUTTON -->
+          <button id="mainShutterBtn" onclick="triggerBoothAction()" class="shutter-btn group relative flex items-center gap-3 px-6 sm:px-8 py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-booth-accent via-pink-500 to-booth-purple text-white font-bold text-sm sm:text-base tracking-wide">
+            <span class="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center group-hover:scale-110 transition">
+              <span class="w-4 h-4 rounded-full bg-white"></span>
+            </span>
+            <span id="shutterBtnLabel">ถ่ายภาพ & แปลงโฉม AI</span>
+          </button>
+
+          <!-- Aspect Ratio Selector -->
+          <div class="flex items-center gap-1.5 bg-booth-card px-2.5 py-1.5 rounded-2xl border border-white/10">
+            <svg class="w-4 h-4 text-slate-400 hidden sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+            </svg>
+            <select id="aspectRatioSelect" class="bg-transparent text-xs font-medium text-slate-200 focus:outline-none cursor-pointer">
+              <option value="3:4" selected class="bg-booth-panel">3:4 (แนวตั้งตู้ถ่าย)</option>
+              <option value="1:1" class="bg-booth-panel">1:1 (สี่เหลี่ยม)</option>
+              <option value="9:16" class="bg-booth-panel">9:16 (สตอรี่)</option>
+              <option value="4:3" class="bg-booth-panel">4:3 (มาตรฐาน)</option>
+              <option value="16:9" class="bg-booth-panel">16:9 (แนวนอน)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hidden Canvas for Frame Capture -->
+      <canvas id="captureCanvas" class="hidden"></canvas>
+    </section>
+
+    <!-- RIGHT COLUMN (5 cols): Visual Style Gallery & Smart Prompt Studio -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- 1. Visual Style Preset Selector (พร้อมภาพกำกับสไตล์) -->
+      <div class="bg-booth-panel rounded-3xl border border-white/15 p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-1.5">
+              <span>🎨 เลือกสไตล์ภาพ (มีภาพกำกับ)</span>
+            </h2>
+            <p class="text-[11px] text-slate-400">แตะเพื่อเปลี่ยนสไตล์และอัปเดตพร้อมท์อัตโนมัติ</p>
+          </div>
+          <!-- Category Filter Pills -->
+          <div class="flex gap-1 bg-booth-card p-1 rounded-xl border border-white/5 text-[11px]">
+            <button onclick="filterStyles('all')" data-cat="all" class="style-cat-btn px-2 py-1 rounded-lg bg-white/15 text-white font-medium">ทั้งหมด</button>
+            <button onclick="filterStyles('anime')" data-cat="anime" class="style-cat-btn px-2 py-1 rounded-lg text-slate-400 hover:text-white">อนิเมะ/3D</button>
+            <button onclick="filterStyles('studio')" data-cat="studio" class="style-cat-btn px-2 py-1 rounded-lg text-slate-400 hover:text-white">สตูดิโอ</button>
+            <button onclick="filterStyles('fantasy')" data-cat="fantasy" class="style-cat-btn px-2 py-1 rounded-lg text-slate-400 hover:text-white">แฟนตาซี</button>
+          </div>
+        </div>
+
+        <!-- Style Cards Grid -->
+        <div id="styleGrid" class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 gap-2.5 max-h-[290px] overflow-y-auto pr-1">
+          <!-- Injected dynamically via JS with custom SVG artwork thumbnails -->
+        </div>
+      </div>
+
+      <!-- 2. Smart Prompt Builder (ระบบสร้างพร้อมท์อัจฉริยะ) -->
+      <div class="bg-booth-panel rounded-3xl border border-white/15 p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-1.5">
+            <span>🧠 ระบบสร้างพร้อมท์อัจฉริยะ</span>
+          </h2>
+          <button id="magicEnhanceBtn" onclick="enhancePromptWithAI()" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-booth-cyan/20 to-booth-purple/20 hover:from-booth-cyan/30 hover:to-booth-purple/30 border border-booth-cyan/40 text-booth-cyan text-xs font-semibold flex items-center gap-1.5 transition">
+            <span>✨ เสกพร้อมท์ด้วย AI</span>
+          </button>
+        </div>
+
+        <!-- Quick Modifier Chips (ฉาก / แสง / อารมณ์) -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            <span class="text-[11px] text-slate-400 whitespace-nowrap">เพิ่มลูกเล่น:</span>
+            <button onclick="appendPromptChip('wearing futuristic neon visor glasses')" class="px-2.5 py-1 rounded-full bg-booth-card hover:bg-white/15 border border-white/10 text-[11px] text-slate-200 whitespace-nowrap transition">+ แว่นนีออน</button>
+            <button onclick="appendPromptChip('surrounded by cherry blossom petals, soft spring breeze')" class="px-2.5 py-1 rounded-full bg-booth-card hover:bg-white/15 border border-white/10 text-[11px] text-slate-200 whitespace-nowrap transition">+ ซากุระโปรย</button>
+            <button onclick="appendPromptChip('dramatic rim lighting, bokeh city night background')" class="px-2.5 py-1 rounded-full bg-booth-card hover:bg-white/15 border border-white/10 text-[11px] text-slate-200 whitespace-nowrap transition">+ ไฟกลางคืนโบเก้</button>
+            <button onclick="appendPromptChip('cute peace sign pose, joyful candid smile')" class="px-2.5 py-1 rounded-full bg-booth-card hover:bg-white/15 border border-white/10 text-[11px] text-slate-200 whitespace-nowrap transition">+ ชูสองนิ้วยิ้มสดใส</button>
+            <button onclick="appendPromptChip('wearing traditional royal Thai silk outfit with gold jewelry')" class="px-2.5 py-1 rounded-full bg-booth-card hover:bg-white/15 border border-white/10 text-[11px] text-slate-200 whitespace-nowrap transition">+ ชุดไทยหรูหรา</button>
+          </div>
+        </div>
+
+        <!-- Prompt Textarea -->
+        <div class="relative">
+          <textarea id="promptTextarea" rows="3" placeholder="พิมพ์คำสั่งภาษาไทยหรืออังกฤษได้เลย เช่น 'เปลี่ยนฉันเป็นตัวละครอนิเมะยุค 90 ในร้านกาแฟโตเกียว'..." class="w-full bg-booth-card border border-white/10 focus:border-booth-accent rounded-2xl p-3 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none resize-none leading-relaxed"></textarea>
+          <button onclick="document.getElementById('promptTextarea').value=''" class="absolute bottom-2.5 right-2.5 text-[11px] text-slate-400 hover:text-white bg-black/40 px-2 py-0.5 rounded-lg transition">
+            ล้างข้อความ
+          </button>
+        </div>
+
+        <!-- Face Preservation Toggle (For Image-to-Image) -->
+        <div id="preserveFaceRow" class="flex items-center justify-between bg-booth-card/60 px-3 py-2 rounded-xl border border-white/5">
+          <div>
+            <p class="text-xs font-medium text-slate-200">รักษาเค้าโครงใบหน้าต้นฉบับ</p>
+            <p class="text-[10px] text-slate-400">ให้ AI คงเอกลักษณ์หน้าตาและทรงผมจากภาพถ่าย</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="preserveFaceToggle" checked class="sr-only peer">
+            <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-booth-accent"></div>
+          </label>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- MALL PHOTO STRIP MODAL (ตู้พิมพ์แถบสติกเกอร์ 3-4 ช่อง) -->
+  <div id="stripModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-booth-panel border border-white/15 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white">🎞️ ตู้พิมพ์แถบสติกเกอร์ (Photo Booth Strip)</h3>
+          <p class="text-xs text-slate-400">รวมภาพ AI ของคุณเรียงเป็นแถบสติกเกอร์สไตล์ตู้ถ่ายรูปตามห้าง</p>
+        </div>
+        <button onclick="toggleStripModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">✕</button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+        <!-- Live Strip Preview Canvas -->
+        <div class="flex flex-col items-center justify-center bg-black/50 p-4 rounded-2xl border border-white/10">
+          <canvas id="stripRenderCanvas" class="max-w-[240px] w-full h-auto rounded-lg shadow-2xl"></canvas>
+          <p id="emptyStripHint" class="text-xs text-slate-400 text-center mt-3">ยังไม่มีภาพในแถบสติกเกอร์ กด "เพิ่มลงแถบสติกเกอร์" หลังถ่ายภาพได้เลย!</p>
+        </div>
+
+        <!-- Strip Customization Controls -->
+        <div class="flex flex-col gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-2">สีกรอบสติกเกอร์ (Frame Theme)</label>
+            <div class="grid grid-cols-4 gap-2">
+              <button onclick="setStripTheme('#ffffff', '#111827')" class="p-2 rounded-xl border border-white/20 bg-white text-slate-900 text-xs font-bold">ขาวคลีน</button>
+              <button onclick="setStripTheme('#11131f', '#f8fafc')" class="p-2 rounded-xl border border-white/20 bg-[#11131f] text-white text-xs font-bold">ดำสตูดิโอ</button>
+              <button onclick="setStripTheme('#ffd6e7', '#831843')" class="p-2 rounded-xl border border-white/20 bg-[#ffd6e7] text-pink-900 text-xs font-bold">ชมพูพาสเทล</button>
+              <button onclick="setStripTheme('#dbeafe', '#1e3a8a')" class="p-2 rounded-xl border border-white/20 bg-[#dbeafe] text-blue-900 text-xs font-bold">ฟ้าเกาหลี</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">ข้อความใต้แถบสติกเกอร์</label>
+            <input id="stripCaptionInput" type="text" value="AI SNAP BOOTH • BANGKOK" oninput="renderPhotoStrip()" class="w-full bg-booth-card border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-booth-accent" />
+          </div>
+
+          <!-- Manage Images in Strip -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-slate-300">ภาพในแถบ (<span id="stripItemCountText">0</span>/4 ภาพ)</span>
+              <button onclick="clearStripImages()" class="text-[11px] text-red-400 hover:underline">ล้างทั้งหมด</button>
+            </div>
+            <div id="stripThumbsList" class="grid grid-cols-4 gap-2"></div>
+          </div>
+
+          <button onclick="downloadPhotoStrip()" class="w-full py-3 rounded-2xl bg-gradient-to-r from-booth-accent to-booth-purple text-white font-bold text-sm shadow-lg shadow-booth-accent/30 hover:opacity-95 transition mt-2">
+            ⬇️ ดาวน์โหลดแถบสติกเกอร์ (PNG)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. STATE & CONFIGURATION
+    // ==========================================
+    const apiKey = ""; // Leave empty; runtime automatically injects API key
+    const IMAGE_MODEL = "gemini-3.1-flash-image";
+    const TEXT_MODEL = "gemini-3-flash-preview";
+
+    const state = {
+      inputMode: 'camera', // 'camera' | 'text'
+      stream: null,
+      facingMode: 'user', // 'user' (front) | 'environment' (back)
+      selectedDeviceId: '',
+      isMirrored: true,
+      uploadedRefBase64: null, // Pure base64 without prefix
+      uploadedRefMime: 'image/jpeg',
+      lastCapturedBase64: null,
+      lastGeneratedDataUrl: null,
+      lastGeneratedBase64: null,
+      lastGeneratedMime: 'image/png',
+      conversationHistory: [], // For multi-turn image editing
+      selectedStyleId: 'anime90s',
+      stripImages: [], // Array of dataUrls (max 4)
+      stripBgColor: '#ffffff',
+      stripTextColor: '#111827',
+      isProcessing: false
+    };
+
+    // ==========================================
+    // 2. STYLE PRESETS WITH CUSTOM SVG THUMBNAILS
+    // ==========================================
+    const STYLE_PRESETS = [
+      {
+        id: 'anime90s',
+        name: '90s Retro Anime',
+        tag: 'ยอดฮิต',
+        category: 'anime',
+        prompt: '1990s vintage Japanese cel-shaded anime aesthetic, nostalgic lo-fi city pop lighting, soft film grain, expressive anime eyes, warm sunset glow, high detail',
+        svg: `<svg viewBox="0 0 120 90" class="w-full h-full"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff6b9d"/><stop offset="100%" stop-color="#4834d4"/></linearGradient></defs><rect width="120" height="90" fill="url(#g1)"/><circle cx="88" cy="24" r="14" fill="#ffeaa7" opacity="0.85"/><path d="M0 68 Q35 52 70 65 T120 60 L120 90 L0 90 Z" fill="#1e1b4b"/><circle cx="52" cy="46" r="18" fill="#ffe0d2"/><path d="M34 44 Q52 20 70 44" fill="#2d1b4e"/><text x="8" y="83" fill="#fff" font-size="9" font-weight="bold">90s ANIME</text></svg>`
+      },
+      {
+        id: 'koreanStudio',
+        name: 'Korean Studio',
+        tag: 'หน้าใส',
+        category: 'studio',
+        prompt: 'High-end Korean photo studio portrait, soft diffused beauty lighting, clean pastel neutral backdrop, natural dewy skin, sharp focus, editorial fashion photography, 85mm lens',
+        svg: `<svg viewBox="0 0 120 90" class="w-full h-full"><defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f3e8ff"/><stop offset="100%" stop-color="#ddd6fe"/></linearGradient></defs><rect width="120" height="90" fill="url(#g2)"/><circle cx="60" cy="40" r="19" fill="#fed7aa"/><path d="M40 85 C40 62 80 62 80 85" fill="#475569"/><circle cx="30" cy="22" r="8" fill="#fff" opacity="0.6"/><text x="8" y="83" fill="#3b0764" font-size="9" font-weight="bold">K-STUDIO</text></svg>`
+      },
+      {
+        id: 'toy3d',
+        name: '3D Art Toy',
+        tag: 'น่ารัก',
+        category: 'anime',
+        prompt: 'Cute collectible 3D vinyl blind-box art toy character, Pixar and Pop Mart inspired style, smooth matte and glossy textures, studio softbox lighting, pastel background, octane render',
+        svg: `<svg viewBox="0 0 120 90" class="w-full h-full"><defs><linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#818cf8"/></linearGradient></defs><rect width="120" height="90" fill="url(#g3)"/><rect x="38" y="22" width="44" height="44" rx="18" fill="#fde68a"/><circle cx="51" cy="42" r="4" fill="#1e293b"/><circle cx="69" cy="42" r="4" fill="#1e293b"/><ellipse cx="60" cy="52" rx="6" ry="3" fill="#fb7185"/><text x="8" y="83" fill="#fff" font-size="9" font-weight="bold">3D TOY</text></svg>`
+      },
+      {
+        id: 'cyberpunk',
+        name: 'Cyberpunk Neon',
+        tag: 'เท่ล้ำ',
+        category: 'anime',
+        prompt: 'Futuristic cyberpunk portrait in rainy neon-lit night street, vibrant magenta and cyan reflections, holographic techwear details, cinematic bokeh, ultra-detailed',
+        svg: `<svg viewBox="0 0 120 90" class="w-full h-full"><rect width="120" height="90" fill="#090d16"/><line x1="0" y1="20" x2="120" y2="70" stroke="#00f0ff" stroke-width="2" opacity="0.6"/><line x1="120" y1="15" x2="0" y2="75" stroke="#ff2a85" stroke-width="2" opacity="0.6"/><circle cx="60" cy="44" r="18" fill="#1e293b" stroke="#00f0ff" stroke-width="2"/><rect x="44" y="38" width="32" height="8" rx="3" fill="#ff2a85"/><text x="8" y="83" fill="#00f0ff" font-size="9" font-weight="bold">CYBERPUNK</text></svg>`
+      },
+      {
+        id: 'y2kFilm',
+        name: 'Y2K Flash Cam',
+        tag: 'วินเทจ',
+        category: 'studio',
+        prompt: 'Authentic early 2000s Y2K compact digital camera aesthetic, direct on-camera flash, retro nostalgic color cast, subtle film grain, trendy Y2K street fashion vibe',
+        svg: `<svg viewBox="0 0 120 90" class="w-full h-full"><rect width="120" height="90" fill="#27272a"/><circle cx="92" cy="22" r="16" fill="#fef08a" opacity="0.9"/><circle cx="56" cy="46" r="18" fill="#fdba74"/><rect x="14" y="14" width="22" height="12" rx="3" fill="#ef4444"/><text x="8" y="83" fill="#fef08a" font-size="9" font-weight="bold">Y2K FLASH</text></svg>`
+      },
+      {
+        id: 'ghibli',
+        name: 'Watercolor Dream',
+        tag: 'ละมุน',
+        category: 'anime',
+        prompt: 'Hand-painted Japanese anime watercolor illustration, lush green meadow and fluffy summer clouds, warm golden sunlight, gentle breeze, whimsical storybook atmosphere',
+        svg: `<svg viewBox="0 0 120 90" class="w-full h-full"><defs><linearGradient id="g6" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="65%" stop-color="#bae6fd"/><stop offset="65%" stop-color="#4ade80"/><stop offset="100%" stop-color="#16a34a"/></linearGradient></defs><rect width="120" height="90" fill="url(#g6)"/><circle cx="32" cy="24" r="10" fill="#fff" opacity="0.9"/><circle cx="44" cy="26" r="8" fill="#fff" opacity="0.9"/><text x="8" y="83" fill="#fff" font-size="9" font-weight="bold">WATERCOLOR</text></svg>`
+      },
+      {
+        id: 'thaiRoyal',
+        name: 'ชุดไทยจักรพรรดิ',
+        tag: 'ไทยหรู',
+        category: 'fantasy',
+        prompt: 'Majestic traditional Thai royal silk costume with intricate golden embroidery and antique gold jewelry, grand Thai temple architecture backdrop in soft golden hour light, photorealistic portrait',
+        svg: `<svg viewBox="0 0 120 90" class="w-full h-full"><defs><linearGradient id="g7" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#78350f"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs><rect width="120" height="90" fill="url(#g7)"/><polygon points="60,12 48,34 72,34" fill="#fbbf24"/><circle cx="60" cy="48" r="16" fill="#fde68a"/><text x="8" y="83" fill="#fef3c7" font-size="9" font-weight="bold">THAI ROYAL</text></svg>`
+      },
+      {
+        id: 'astronaut',
+        name: 'Space Explorer',
+        tag: 'อวกาศ',
+        category: 'fantasy',
+        prompt: 'Cinematic sci-fi astronaut wearing a sleek white and gold spacesuit with helmet visor open, glowing nebula and Earth horizon in deep space background, dramatic lighting, 8k',
+        svg: `<svg viewBox="0 0 120 90" class="w-full h-full"><rect width="120" height="90" fill="#020617"/><circle cx="25" cy="20" r="1.5" fill="#fff"/><circle cx="95" cy="25" r="2" fill="#38bdf8"/><circle cx="60" cy="45" r="22" fill="#e2e8f0"/><circle cx="60" cy="45" r="15" fill="#1e293b"/><text x="8" y="83" fill="#38bdf8" font-size="9" font-weight="bold">ASTRONAUT</text></svg>`
+      },
+      {
+        id: 'magazine',
+        name: 'Vogue Cover',
+        tag: 'นิตยสาร',
+        category: 'studio',
+        prompt: 'High-fashion luxury magazine cover photoshoot, bold editorial pose, dramatic studio spotlight, chic designer attire, crisp magazine typography layout aesthetic, sharp focus',
+        svg: `<svg viewBox="0 0 120 90" class="w-full h-full"><rect width="120" height="90" fill="#18181b"/><rect x="6" y="6" width="108" height="78" fill="none" stroke="#f43f5e" stroke-width="2"/><text x="60" y="24" text-anchor="middle" fill="#fff" font-size="14" font-family="serif" font-weight="bold">VOGUE</text><circle cx="60" cy="52" r="16" fill="#fda4af"/><text x="10" y="80" fill="#f43f5e" font-size="8" font-weight="bold">EDITORIAL</text></svg>`
+      }
+    ];
+
+    // ==========================================
+    // 3. INITIALIZATION & CAMERA ENGINE
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderStyleGrid('all');
+      selectStyle('anime90s');
+      initCamera();
+      renderPhotoStrip();
+    });
+
+    async function initCamera(deviceId = null) {
+      const video = document.getElementById('videoPreview');
+      const fallback = document.getElementById('cameraFallback');
+      const statusDot = document.getElementById('cameraStatusDot');
+      const select = document.getElementById('cameraSelect');
+
+      // Stop any active tracks before switching
+      if (state.stream) {
+        state.stream.getTracks().forEach(track => track.stop());
+        state.stream = null;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        select.innerHTML = '<option value="">เบราว์เซอร์ไม่รองรับกล้องสด</option>';
+        fallback.classList.remove('hidden');
+        document.getElementById('cameraErrorMsg').textContent =
+          'เบราว์เซอร์หรือหน้าต่างนี้ไม่รองรับการเปิดกล้องสด กรุณากดปุ่ม "กล้องหน้ามือถือ" หรือ "เลือกรูปจากเครื่อง" ด้านล่างแทน';
+        return;
+      }
+
+      // Build ordered fallback constraints so desktop webcams & mobile cameras always connect
+      const constraintAttempts = deviceId
+        ? [
+            { audio: false, video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 960 } } },
+            { audio: false, video: { deviceId: { exact: deviceId } } },
+            { audio: false, video: true }
+          ]
+        : [
+            { audio: false, video: { facingMode: { ideal: state.facingMode }, width: { ideal: 1280 }, height: { ideal: 960 } } },
+            { audio: false, video: { facingMode: state.facingMode } },
+            { audio: false, video: true }
+          ];
+
+      let stream = null;
+      let lastError = null;
+
+      for (const constraints of constraintAttempts) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+          if (stream) break;
+        } catch (err) {
+          lastError = err;
+        }
+      }
+
+      if (!stream) {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500';
+        select.innerHTML = '<option value="">ไม่พบกล้อง / ไม่ได้รับอนุญาต</option>';
+        fallback.classList.remove('hidden');
+
+        let reason = 'ไม่พบอุปกรณ์กล้อง หรือถูกบล็อกสิทธิ์การเข้าถึงในหน้าต่างนี้';
+        if (lastError) {
+          if (lastError.name === 'NotAllowedError' || lastError.name === 'PermissionDeniedError') {
+            reason = 'เบราว์เซอร์บล็อกสิทธิ์การเข้าถึงกล้อง กรุณากดอนุญาต (Allow) ที่แถบด้านบน หรือใช้ปุ่มถ่ายภาพด้านล่างแทน';
+          } else if (lastError.name === 'NotFoundError' || lastError.name === 'DevicesNotFoundError') {
+            reason = 'ไม่พบกล้องเว็บแคมหรือกล้องบนอุปกรณ์นี้ กรุณาตรวจสอบการเชื่อมต่อกล้อง หรืออัปโหลดรูปภาพแทน';
+          } else if (lastError.name === 'NotReadableError' || lastError.name === 'TrackStartError') {
+            reason = 'กล้องกำลังถูกใช้งานโดยแอปพลิเคชันอื่นอยู่ กรุณาปิดแอปอื่นแล้วกดลองอีกครั้ง';
+          }
+        }
+        document.getElementById('cameraErrorMsg').textContent = reason;
+        return;
+      }
+
+      try {
+        state.stream = stream;
+        video.srcObject = stream;
+        await video.play().catch(() => {});
+
+        fallback.classList.add('hidden');
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+
+        // Auto-mirror front camera, un-mirror back camera
+        const activeTrack = stream.getVideoTracks()[0];
+        const settings = activeTrack?.getSettings ? activeTrack.getSettings() : {};
+        if (settings.facingMode === 'environment') {
+          state.isMirrored = false;
+        } else if (settings.facingMode === 'user') {
+          state.isMirrored = true;
+        }
+        updateMirrorUI();
+
+        // Populate camera dropdown list (Mobile front/back + Webcams)
+        await populateCameraList(settings.deviceId);
+      } catch (e) {
+        fallback.classList.remove('hidden');
+      }
+    }
+
+    async function populateCameraList(activeDeviceId) {
+      const select = document.getElementById('cameraSelect');
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(d => d.kind === 'videoinput');
+        select.innerHTML = '';
+
+        if (videoDevices.length === 0) {
+          select.innerHTML = '<option value="" class="bg-booth-panel">กล้องปัจจุบัน (พร้อมใช้งาน)</option>';
+          return;
+        }
+
+        videoDevices.forEach((device, idx) => {
+          const opt = document.createElement('option');
+          opt.value = device.deviceId;
+          opt.className = 'bg-booth-panel text-white';
+          const label = device.label || `กล้องตัวที่ ${idx + 1}`;
+          opt.textContent = label;
+          if (activeDeviceId && device.deviceId === activeDeviceId) {
+            opt.selected = true;
+          }
+          select.appendChild(opt);
+        });
+      } catch (e) {
+        select.innerHTML = '<option value="" class="bg-booth-panel">กล้องปัจจุบัน (พร้อมใช้งาน)</option>';
+      }
+    }
+
+    async function populateCameraList(activeDeviceId) {
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(d => d.kind === 'videoinput');
+        const select = document.getElementById('cameraSelect');
+        select.innerHTML = '';
+
+        if (videoDevices.length === 0) {
+          select.innerHTML = '<option value="">ไม่พบอุปกรณ์กล้อง</option>';
+          return;
+        }
+
+        videoDevices.forEach((device, idx) => {
+          const opt = document.createElement('option');
+          opt.value = device.deviceId;
+          opt.className = 'bg-booth-panel text-white';
+          const label = device.label || `กล้องตัวที่ ${idx + 1}`;
+          opt.textContent = label;
+          if (activeDeviceId && device.deviceId === activeDeviceId) {
+            opt.selected = true;
+          }
+          select.appendChild(opt);
+        });
+      } catch (e) {
+        // Ignore enumeration errors if permissions are restricted
+      }
+    }
+
+    function switchCameraById(deviceId) {
+      if (!deviceId) return;
+      state.selectedDeviceId = deviceId;
+      initCamera(deviceId);
+    }
+
+    function toggleFacingMode() {
+      state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+      state.selectedDeviceId = '';
+      initCamera();
+      showToast(state.facingMode === 'user' ? 'สลับเป็นกล้องหน้าแล้ว' : 'สลับเป็นกล้องหลังแล้ว', 'info');
+    }
+
+    function toggleMirror() {
+      state.isMirrored = !state.isMirrored;
+      updateMirrorUI();
+    }
+
+    function updateMirrorUI() {
+      const video = document.getElementById('videoPreview');
+      const btn = document.getElementById('mirrorBtn');
+      if (state.isMirrored) {
+        video.classList.add('mirror-x');
+        btn.classList.add('bg-booth-accent/20', 'text-booth-accent', 'border-booth-accent/40');
+      } else {
+        video.classList.remove('mirror-x');
+        btn.classList.remove('bg-booth-accent/20', 'text-booth-accent', 'border-booth-accent/40');
+      }
+    }
+
+    // ==========================================
+    // 4. INPUT MODES & REFERENCE IMAGE UPLOAD
+    // ==========================================
+    function setInputMode(mode) {
+      state.inputMode = mode;
+      const camBtn = document.getElementById('modeCameraBtn');
+      const txtBtn = document.getElementById('modeTextBtn');
+      const textOnlyStage = document.getElementById('textOnlyStage');
+      const camBar = document.getElementById('cameraControlsBar');
+      const guides = document.getElementById('viewfinderGuides');
+      const preserveRow = document.getElementById('preserveFaceRow');
+      const shutterLabel = document.getElementById('shutterBtnLabel');
+
+      retakePhoto();
+
+      if (mode === 'camera') {
+        camBtn.className = 'px-2.5 py-1.5 rounded-lg font-medium bg-booth-accent text-white shadow transition';
+        txtBtn.className = 'px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white transition';
+        textOnlyStage.classList.add('hidden');
+        camBar.classList.remove('opacity-40', 'pointer-events-none');
+        guides.classList.remove('hidden');
+        preserveRow.classList.remove('hidden');
+        shutterLabel.textContent = 'ถ่ายภาพ & แปลงโฉม AI';
+      } else {
+        txtBtn.className = 'px-2.5 py-1.5 rounded-lg font-medium bg-booth-accent text-white shadow transition';
+        camBtn.className = 'px-2.5 py-1.5 rounded-lg font-medium text-slate-300 hover:text-white transition';
+        textOnlyStage.classList.remove('hidden');
+        camBar.classList.add('opacity-40', 'pointer-events-none');
+        guides.classList.add('hidden');
+        preserveRow.classList.add('hidden');
+        shutterLabel.textContent = 'เสกภาพจากข้อความทันที';
+      }
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const [header, base64] = dataUrl.split(',');
+        const mimeMatch = header.match(/data:(.*?);base64/);
+
+        state.uploadedRefBase64 = base64;
+        state.uploadedRefMime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+
+        document.getElementById('uploadedRefImg').src = dataUrl;
+        document.getElementById('uploadedRefContainer').classList.remove('hidden');
+        setInputMode('camera');
+        showToast('อัปโหลดภาพอ้างอิงเรียบร้อย พร้อมแปลงโฉม!', 'success');
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function clearUploadedRef() {
+      state.uploadedRefBase64 = null;
+      document.getElementById('uploadedRefContainer').classList.add('hidden');
+    }
+
+    // ==========================================
+    // 5. STYLE GALLERY & PROMPT BUILDER
+    // ==========================================
+    function renderStyleGrid(category) {
+      const grid = document.getElementById('styleGrid');
+      grid.innerHTML = '';
+
+      // Update category button active state
+      document.querySelectorAll('.style-cat-btn').forEach(btn => {
+        if (btn.dataset.cat === category) {
+          btn.className = 'style-cat-btn px-2 py-1 rounded-lg bg-white/15 text-white font-medium';
+        } else {
+          btn.className = 'style-cat-btn px-2 py-1 rounded-lg text-slate-400 hover:text-white';
+        }
+      });
+
+      const filtered = category === 'all'
+        ? STYLE_PRESETS
+        : STYLE_PRESETS.filter(s => s.category === category);
+
+      filtered.forEach(style => {
+        const isSelected = style.id === state.selectedStyleId;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.onclick = () => selectStyle(style.id);
+        card.className = `group relative rounded-2xl overflow-hidden border text-left transition flex flex-col bg-booth-card ${
+          isSelected
+            ? 'border-booth-accent ring-2 ring-booth-accent/50 scale-[1.02]'
+            : 'border-white/10 hover:border-white/30'
+        }`;
+
+        card.innerHTML = `
+          <div class="w-full aspect-[4/3] overflow-hidden relative">
+            ${style.svg}
+            <span class="absolute top-1 right-1 px-1.5 py-0.5 rounded-md bg-black/70 backdrop-blur-sm text-[9px] font-semibold text-booth-cyan">
+              ${style.tag}
+            </span>
+          </div>
+          <div class="p-1.5 sm:p-2">
+            <p class="text-[11px] font-semibold text-white truncate">${style.name}</p>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function filterStyles(category) {
+      renderStyleGrid(category);
+    }
+
+    function selectStyle(styleId) {
+      state.selectedStyleId = styleId;
+      const style = STYLE_PRESETS.find(s => s.id === styleId);
+      if (!style) return;
+
+      document.getElementById('promptTextarea').value = style.prompt;
+      document.getElementById('hudStyleLabel').textContent = `สไตล์: ${style.name}`;
+
+      // Re-render current active category to highlight selection
+      const activeCatBtn = document.querySelector('.style-cat-btn.bg-white\\/15');
+      renderStyleGrid(activeCatBtn ? activeCatBtn.dataset.cat : 'all');
+    }
+
+    function appendPromptChip(addition) {
+      const textarea = document.getElementById('promptTextarea');
+      const current = textarea.value.trim();
+      if (!current) {
+        textarea.value = addition;
+      } else if (!current.includes(addition)) {
+        textarea.value = `${current}, ${addition}`;
+      }
+      showToast('เพิ่มรายละเอียดลงในพร้อมท์แล้ว', 'info');
+    }
+
+    // AI Magic Prompt Enhancer using gemini-3-flash-preview
+    async function enhancePromptWithAI() {
+      const textarea = document.getElementById('promptTextarea');
+      const userIdea = textarea.value.trim() || 'Cool futuristic portrait in Bangkok';
+      const btn = document.getElementById('magicEnhanceBtn');
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="animate-spin">⏳</span> <span>กำลังคิดพร้อมท์...</span>';
+
+      try {
+        const systemPrompt = "You are an expert AI image prompt engineer. Convert or expand the user's Thai or English idea into a vivid, high-detail English image generation prompt (max 60 words). Focus on visual style, lighting, outfit, background, and camera quality. Output ONLY the final prompt text, no quotes or explanations.";
+        const payload = {
+          contents: [{ parts: [{ text: `Enhance this photo booth prompt: ${userIdea}` }] }],
+          systemInstruction: { parts: [{ text: systemPrompt }] }
+        };
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${TEXT_MODEL}:generateContent?key=${apiKey}`;
+        const result = await fetchWithBackoff(url, payload);
+        const enhancedText = result?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+
+        if (enhancedText) {
+          textarea.value = enhancedText;
+          showToast('✨ เสกพร้อมท์ระดับโปรเรียบร้อย!', 'success');
+        }
+      } catch (err) {
+        showToast('ไม่สามารถขยายพร้อมท์ได้ในขณะนี้ ลองอีกครั้งนะ', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>✨ เสกพร้อมท์ด้วย AI</span>';
+      }
+    }
+
+    // ==========================================
+    // 6. SHUTTER COUNTDOWN, SOUND & FLASH
+    // ==========================================
+    function playShutterSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.12);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.13);
+      } catch (e) {}
+    }
+
+    function playBeepSound(freq = 520) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.16);
+      } catch (e) {}
+    }
+
+    function triggerFlashEffect() {
+      const flash = document.getElementById('flashOverlay');
+      flash.classList.remove('flash-active');
+      void flash.offsetWidth; // trigger reflow
+      flash.classList.add('flash-active');
+      playShutterSound();
+    }
+
+    async function triggerBoothAction() {
+      if (state.isProcessing) return;
+
+      // In Text-Only mode, generate immediately without countdown
+      if (state.inputMode === 'text') {
+        await generateAIImage(null, null);
+        return;
+      }
+
+      // If user uploaded a reference image, transform immediately without countdown
+      if (state.uploadedRefBase64) {
+        triggerFlashEffect();
+        const dataUrl = `data:${state.uploadedRefMime};base64,${state.uploadedRefBase64}`;
+        await generateAIImage(state.uploadedRefBase64, state.uploadedRefMime, dataUrl);
+        return;
+      }
+
+      // Live Camera Capture with Countdown
+      const video = document.getElementById('videoPreview');
+      if (!state.stream || video.readyState < 2) {
+        showToast('กรุณาเปิดกล้องหรืออัปโหลดรูปภาพก่อนถ่าย', 'error');
+        return;
+      }
+
+      const seconds = parseInt(document.getElementById('timerSelect').value, 10);
+      if (seconds > 0) {
+        await runCountdown(seconds);
+      }
+
+      // Capture frame from video
+      triggerFlashEffect();
+      const captured = captureVideoFrame();
+      await generateAIImage(captured.base64, 'image/jpeg', captured.dataUrl);
+    }
+
+    function runCountdown(seconds) {
+      return new Promise(resolve => {
+        const overlay = document.getElementById('countdownOverlay');
+        const numEl = document.getElementById('countdownNumber');
+        overlay.classList.remove('hidden');
+
+        let remaining = seconds;
+        numEl.textContent = remaining;
+        playBeepSound(520);
+
+        const interval = setInterval(() => {
+          remaining -= 1;
+          if (remaining > 0) {
+            numEl.textContent = remaining;
+            playBeepSound(520);
+          } else {
+            clearInterval(interval);
+            overlay.classList.add('hidden');
+            resolve();
+          }
+        }, 1000);
+      });
+    }
+
+    function captureVideoFrame() {
+      const video = document.getElementById('videoPreview');
+      const canvas = document.getElementById('captureCanvas');
+      canvas.width = video.videoWidth || 1280;
+      canvas.height = video.videoHeight || 960;
+      const ctx = canvas.getContext('2d');
+
+      ctx.save();
+      if (state.isMirrored) {
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      ctx.restore();
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+      const base64 = dataUrl.split(',')[1];
+      return { dataUrl, base64 };
+    }
+
+    // ==========================================
+    // 7. GEMINI FAST IMAGE GENERATION & REMIX
+    // ==========================================
+    async function generateAIImage(refBase64, refMime, originalDataUrl = null) {
+      state.isProcessing = true;
+      const loadingOverlay = document.getElementById('generatingOverlay');
+      const loadingText = document.getElementById('loadingStepText');
+      const shutterBtn = document.getElementById('mainShutterBtn');
+
+      loadingOverlay.classList.remove('hidden');
+      shutterBtn.disabled = true;
+      shutterBtn.classList.add('opacity-50');
+
+      const rawPrompt = document.getElementById('promptTextarea').value.trim() || 'Studio portrait photography';
+      const aspectRatio = document.getElementById('aspectRatioSelect').value;
+      const preserveFace = document.getElementById('preserveFaceToggle').checked;
+
+      try {
+        let userParts = [];
+
+        if (refBase64) {
+          loadingText.textContent = 'กำลังส่งภาพถ่ายเข้าสู่ห้องล้างฟิล์ม Gemini...';
+          const faceRule = preserveFace
+            ? 'Transform the person in this photo into the following style while keeping their recognizable facial features, identity, and expression: '
+            : 'Transform and reimagine this photo in the following style: ';
+          userParts = [
+            { text: `${faceRule}${rawPrompt}` },
+            {
+              inlineData: {
+                mimeType: refMime || 'image/jpeg',
+                data: refBase64
+              }
+            }
+          ];
+        } else {
+          loadingText.textContent = 'กำลังสร้างภาพจากจินตนาการด้วย Gemini Fast Image...';
+          userParts = [{ text: rawPrompt }];
+        }
+
+        const initialTurn = { role: 'user', parts: userParts };
+        const payload = {
+          contents: [initialTurn],
+          generationConfig: {
+            responseModalities: ['IMAGE'],
+            imageConfig: { aspectRatio: aspectRatio }
+          }
+        };
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent?key=${apiKey}`;
+        const result = await fetchWithBackoff(url, payload);
+
+        const candidate = result?.candidates?.[0];
+        const imagePart = candidate?.content?.parts?.find(p => p.inlineData);
+
+        if (!imagePart) {
+          throw new Error('ไม่พบข้อมูลภาพที่ส่งกลับจากโมเดล');
+        }
+
+        const outMime = imagePart.inlineData.mimeType || 'image/png';
+        const outBase64 = imagePart.inlineData.data;
+        const outDataUrl = `data:${outMime};base64,${outBase64}`;
+
+        // Save history for multi-turn editing
+        state.conversationHistory = [initialTurn, candidate.content];
+        state.lastGeneratedDataUrl = outDataUrl;
+        state.lastGeneratedBase64 = outBase64;
+        state.lastGeneratedMime = outMime;
+
+        displayGeneratedResult(outDataUrl, originalDataUrl);
+        showToast('🎉 ล้างฟิล์ม AI สำเร็จแล้ว!', 'success');
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาดในการสร้างภาพ กรุณาลองใหม่อีกครั้ง', 'error');
+      } finally {
+        state.isProcessing = false;
+        loadingOverlay.classList.add('hidden');
+        shutterBtn.disabled = false;
+        shutterBtn.classList.remove('opacity-50');
+      }
+    }
+
+    // Multi-turn Image Refinement ("แก้ไขภาพนี้ต่อ")
+    async function remixCurrentImage() {
+      const input = document.getElementById('remixInput');
+      const editInstruction = input.value.trim();
+      if (!editInstruction || state.isProcessing || state.conversationHistory.length === 0) return;
+
+      state.isProcessing = true;
+      const loadingOverlay = document.getElementById('generatingOverlay');
+      document.getElementById('loadingStepText').textContent = `กำลังปรับแต่งภาพ: "${editInstruction}"...`;
+      loadingOverlay.classList.remove('hidden');
+
+      try {
+        const aspectRatio = document.getElementById('aspectRatioSelect').value;
+        const updatedHistory = [
+          ...state.conversationHistory,
+          { role: 'user', parts: [{ text: editInstruction }] }
+        ];
+
+        const payload = {
+          contents: updatedHistory,
+          generationConfig: {
+            responseModalities: ['IMAGE'],
+            imageConfig: { aspectRatio: aspectRatio }
+          }
+        };
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${IMAGE_MODEL}:generateContent?key=${apiKey}`;
+        const result = await fetchWithBackoff(url, payload);
+
+        const candidate = result?.candidates?.[0];
+        const imagePart = candidate?.content?.parts?.find(p => p.inlineData);
+
+        if (!imagePart) throw new Error('ไม่สามารถปรับแต่งภาพได้');
+
+        const outMime = imagePart.inlineData.mimeType || 'image/png';
+        const outBase64 = imagePart.inlineData.data;
+        const outDataUrl = `data:${outMime};base64,${outBase64}`;
+
+        state.conversationHistory = [...updatedHistory, candidate.content];
+        state.lastGeneratedDataUrl = outDataUrl;
+        state.lastGeneratedBase64 = outBase64;
+        state.lastGeneratedMime = outMime;
+
+        document.getElementById('generatedResultImg').src = outDataUrl;
+        input.value = '';
+        showToast('✨ ปรับแต่งภาพเรียบร้อย!', 'success');
+      } catch (err) {
+        showToast('ปรับแต่งภาพไม่สำเร็จ ลองใช้คำสั่งอื่นดูนะ', 'error');
+      } finally {
+        state.isProcessing = false;
+        loadingOverlay.classList.add('hidden');
+      }
+    }
+
+    function displayGeneratedResult(generatedUrl, originalUrl) {
+      const resultOverlay = document.getElementById('resultOverlay');
+      const resultImg = document.getElementById('generatedResultImg');
+      const pipContainer = document.getElementById('pipOriginalContainer');
+      const pipImg = document.getElementById('pipOriginalImg');
+      const remixBar = document.getElementById('remixBar');
+
+      resultImg.src = generatedUrl;
+      resultOverlay.classList.remove('hidden');
+      remixBar.classList.remove('hidden');
+
+      if (originalUrl) {
+        pipImg.src = originalUrl;
+        pipContainer.classList.remove('hidden');
+      } else {
+        pipContainer.classList.add('hidden');
+      }
+    }
+
+    function retakePhoto() {
+      document.getElementById('resultOverlay').classList.add('hidden');
+      document.getElementById('remixBar').classList.add('hidden');
+    }
+
+    function downloadSingleImage() {
+      if (!state.lastGeneratedDataUrl) return;
+      const link = document.createElement('a');
+      link.href = state.lastGeneratedDataUrl;
+      link.download = `ai-snap-booth-${Date.now()}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('กำลังบันทึกรูปภาพลงเครื่อง...', 'success');
+    }
+
+    // ==========================================
+    // 8. MALL PHOTO BOOTH STRIP COMPOSER
+    // ==========================================
+    function addCurrentToStrip() {
+      if (!state.lastGeneratedDataUrl) return;
+      if (state.stripImages.length >= 4) {
+        showToast('แถบสติกเกอร์เต็ม 4 ช่องแล้ว เปิดดูเพื่อพิมพ์หรือล้างบางรูปออกได้', 'info');
+        toggleStripModal();
+        return;
+      }
+      state.stripImages.push(state.lastGeneratedDataUrl);
+      updateStripBadge();
+      renderPhotoStrip();
+      showToast(`เพิ่มลงแถบสติกเกอร์แล้ว (${state.stripImages.length}/4 ช่อง)`, 'success');
+    }
+
+    function updateStripBadge() {
+      document.getElementById('stripCountBadge').textContent = state.stripImages.length;
+      document.getElementById('stripItemCountText').textContent = state.stripImages.length;
+    }
+
+    function toggleStripModal() {
+      const modal = document.getElementById('stripModal');
+      modal.classList.toggle('hidden');
+      if (!modal.classList.contains('hidden')) {
+        renderPhotoStrip();
+      }
+    }
+
+    function setStripTheme(bgColor, textColor) {
+      state.stripBgColor = bgColor;
+      state.stripTextColor = textColor;
+      renderPhotoStrip();
+    }
+
+    function clearStripImages() {
+      state.stripImages = [];
+      updateStripBadge();
+      renderPhotoStrip();
+    }
+
+    function removeStripItem(index) {
+      state.stripImages.splice(index, 1);
+      updateStripBadge();
+      renderPhotoStrip();
+    }
+
+    async function renderPhotoStrip() {
+      const canvas = document.getElementById('stripRenderCanvas');
+      const ctx = canvas.getContext('2d');
+      const thumbsList = document.getElementById('stripThumbsList');
+      const emptyHint = document.getElementById('emptyStripHint');
+
+      // Render thumbnail manager
+      thumbsList.innerHTML = '';
+      state.stripImages.forEach((src, i) => {
+        const div = document.createElement('div');
+        div.className = 'relative aspect-square rounded-lg overflow-hidden border border-white/20 group';
+        div.innerHTML = `
+          <img src="${src}" class="w-full h-full object-cover" />
+          <button onclick="removeStripItem(${i})" class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 text-white text-xs font-bold flex items-center justify-center transition">ลบ</button>
+        `;
+        thumbsList.appendChild(div);
+      });
+
+      const slotCount = Math.max(3, state.stripImages.length);
+      const pad = 28;
+      const gap = 18;
+      const photoW = 420;
+      const photoH = 315;
+      const footerH = 95;
+
+      canvas.width = photoW + pad * 2;
+      canvas.height = pad + slotCount * photoH + (slotCount - 1) * gap + footerH;
+
+      // Strip Background
+      ctx.fillStyle = state.stripBgColor;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Draw each photo slot
+      for (let i = 0; i < slotCount; i++) {
+        const y = pad + i * (photoH + gap);
+        if (state.stripImages[i]) {
+          const img = await loadImage(state.stripImages[i]);
+          drawImageCover(ctx, img, pad, y, photoW, photoH);
+        } else {
+          ctx.fillStyle = 'rgba(128,128,128,0.18)';
+          ctx.fillRect(pad, y, photoW, photoH);
+          ctx.fillStyle = state.stripTextColor;
+          ctx.globalAlpha = 0.45;
+          ctx.font = 'bold 20px Prompt, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`ช่องที่ ${i + 1} (ว่าง)`, pad + photoW / 2, y + photoH / 2 + 6);
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // Draw Mall Booth Footer Stamp
+      const caption = document.getElementById('stripCaptionInput')?.value || 'AI SNAP BOOTH';
+      const dateStr = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'short', day: 'numeric' });
+      ctx.fillStyle = state.stripTextColor;
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 22px Prompt, Inter, sans-serif';
+      ctx.fillText(caption, canvas.width / 2, canvas.height - 46);
+      ctx.globalAlpha = 0.7;
+      ctx.font = '15px Inter, sans-serif';
+      ctx.fillText(dateStr, canvas.width / 2, canvas.height - 20);
+      ctx.globalAlpha = 1;
+
+      emptyHint.style.display = state.stripImages.length === 0 ? 'block' : 'none';
+    }
+
+    function downloadPhotoStrip() {
+      if (state.stripImages.length === 0) {
+        showToast('กรุณาเพิ่มภาพลงในแถบสติกเกอร์อย่างน้อย 1 ภาพก่อน', 'error');
+        return;
+      }
+      const canvas = document.getElementById('stripRenderCanvas');
+      const link = document.createElement('a');
+      link.href = canvas.toDataURL('image/png');
+      link.download = `ai-photobooth-strip-${Date.now()}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('พิมพ์แถบสติกเกอร์ Photobooth เรียบร้อย!', 'success');
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    function drawImageCover(ctx, img, x, y, w, h) {
+      const imgRatio = img.width / img.height;
+      const targetRatio = w / h;
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+      if (imgRatio > targetRatio) {
+        sw = img.height * targetRatio;
+        sx = (img.width - sw) / 2;
+      } else {
+        sh = img.width / targetRatio;
+        sy = (img.height - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    // ==========================================
+    // 9. API HELPER WITH EXPONENTIAL BACKOFF & TOASTS
+    // ==========================================
+    async function fetchWithBackoff(url, payload, maxRetries = 3) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          return await response.json();
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+          await new Promise(res => setTimeout(res, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-950/90 border-rose-500/50 text-rose-200',
+        info: 'bg-booth-panel/95 border-booth-cyan/40 text-slate-100'
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border backdrop-blur-md shadow-xl text-xs font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+  </script>
+</body>
+</html>
